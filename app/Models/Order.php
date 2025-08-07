@@ -18,6 +18,9 @@ class Order extends Model
         'change_due',
         'total_price',
         'status',
+        'deliverer_id',
+        'neighborhood_id',
+        'delivery_fee',
     ];
 
     protected $casts = [
@@ -40,5 +43,15 @@ class Order extends Model
             'canceled' => 'Cancelado',
             default => 'Desconhecido',
         };
+    }
+
+    public function deliverer()
+    {
+        return $this->belongsTo(Deliverer::class);
+    }
+
+    public function neighborhood()
+    {
+        return $this->belongsTo(Neighborhood::class);
     }
 }

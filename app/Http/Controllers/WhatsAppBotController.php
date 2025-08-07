@@ -335,7 +335,7 @@ class WhatsAppBotController extends Controller
     
     private function handleCheckout($message, &$sessionData, $phoneNumber)
     {
-        // Implementação simplificada do checkout
+        // Implementação do checkout com seleção de bairro
         if (!isset($sessionData['checkout_step'])) {
             $sessionData['checkout_step'] = 'name';
             $sessionData['checkout_data'] = ['name' => $message];
@@ -345,124 +345,132 @@ class WhatsAppBotController extends Controller
         if ($sessionData['checkout_step'] === 'name') {
             $sessionData['checkout_step'] = 'address';
             $sessionData['checkout_data']['address'] = $message;
+            
+            // Mostrar bairros disponíveis
+            $neighborhoods = \App\Models\Neighborhood::all();
+            if ($neighborhoods->isEmpty()) {
+                $sessionData['checkout_step'] = 'payment';
+                $sessionData['checkout_data']['neighborhood_id'] = null;
+                $sessionData['checkout_data']['delivery_fee'] = 0;
+                return "💳 Como deseja pagar?\n\n1️⃣ Dinheiro\n2️⃣ PIX\n3️⃣ Cartão\n\nDigite o número:";
+            }
+            
+            $sessionData['checkout_step'] = 'neighborhood';
+            $response = "🏘️ *SELECIONE SEU BAIRRO:*\n\n";
+            foreach ($neighborhoods as $index => $neighborhood) {
+                $fee = $neighborhood->delivery_fee > 0 ? " (+R$ " . number_format($neighborhood->delivery_fee, 2, ',', '.') . ")" : " (Grátis)";
+                $response .= ($index + 1) . "️⃣ " . $neighborhood->name . $fee . "\n";
+            }
+            $response .= "\nDigite o número do seu bairro:";
+            return $response;
+        }
+        
+        if ($sessionData['checkout_step'] === 'neighborhood') {
+            $neighborhoods = \App\Models\Neighborhood::all();
+            $neighborhoodIndex = (int)$message - 1;
+            
+            if ($neighborhoodIndex < 0 || $neighborhoodIndex >= $neighborhoods->count()) {
+                return "❌ Bairro inválido. Digite um número válido.";
+            }
+            
+            $neighborhood = $neighborhoods[$neighborhoodIndex];
+            $sessionData['checkout_step'] = 'payment';
+            $sessionData['checkout_data']['neighborhood_id'] = $neighborhood->id;
+            $sessionData['checkout_data']['delivery_fee'] = $neighborhood->delivery_fee;
+            
             return "💳 Como deseja pagar?\n\n1️⃣ Dinheiro\n2️⃣ PIX\n3️⃣ Cartão\n\nDigite o número:";
         }
         
-        if ($sessionData['checkout_step'] === 'address') {
-            $sessionData['checkout_step'] = 'payment';
+        if ($sessionData['checkout_step'] === 'payment') {
             $paymentMethods = ['', 'Dinheiro', 'PIX', 'Cartão'];
             $sessionData['checkout_data']['payment'] = $paymentMethods[$message] ?? 'Dinheiro';
             
             // Criar pedido
             $total = 0;
             $orderSummary = "";
-            foreach ($sessionData["cart"] as $item) {
-                $product = Product::find($item["product_id"]);
+            foreach ($sessionData['cart'] as $item) {
+                $product = Product::find($item['product_id']);
                 $itemPrice = $product->base_price;
                 
-                $orderSummary .= "- " . $product->name . " (Qtd: " . $item["quantity"] . ") - R$ " . number_format($itemPrice * $item["quantity"], 2, ",", ".") . "\n";
+                $orderSummary .= "- " . $product->name . " (Qtd: " . $item['quantity'] . ") - R$ " . number_format($itemPrice * $item['quantity'], 2, ',', '.') . "\n";
 
-                if (!empty($item["variants"])) {
-                    foreach ($item["variants"] as $variantType => $variantIds) {
+                if (!empty($item['variants'])) {
+                    foreach ($item['variants'] as $variantType => $variantIds) {
                         if (!empty($variantIds)) {
-                            $variants = \App\Models\ProductVariant::whereIn("id", $variantIds)->pluck("name")->implode(", ");
+                            $variants = \App\Models\ProductVariant::whereIn('id', $variantIds)->pluck('name')->implode(', ');
                             $orderSummary .= "  " . ucfirst($variantType) . ": " . $variants . "\n";
                         }
                     }
                 }
-                if (!empty($item["observations"])) {
-                    $orderSummary .= "  Obs: " . $item["observations"] . "\n";
+                if (!empty($item['observations'])) {
+                    $orderSummary .= "  Obs: " . $item['observations'] . "\n";
                 }
                 $orderSummary .= "\n";
 
-                $total += $itemPrice * $item["quantity"];
+                $total += $itemPrice * $item['quantity'];
             }
             
+            // Adicionar taxa de entrega ao total
+            $total += $sessionData['checkout_data']['delivery_fee'] ?? 0;
+
             $order = Order::create([
-                "customer_name" => $sessionData["checkout_data"]["name"],
-                "customer_whatsapp" => $phoneNumber,
-                "customer_address" => $sessionData["checkout_data"]["address"],
-                "payment_method" => $sessionData["checkout_data"]["payment"],
-                "total_price" => $total,
-                "status" => "pending",
+                'customer_name' => $sessionData['checkout_data']['name'],
+                'customer_whatsapp' => $phoneNumber,
+                'customer_address' => $sessionData['checkout_data']['address'],
+                'payment_method' => $sessionData['checkout_data']['payment'],
+                'total_price' => $total,
+                'status' => 'pending',
+                'neighborhood_id' => $sessionData['checkout_data']['neighborhood_id'] ?? null,
+                'delivery_fee' => $sessionData['checkout_data']['delivery_fee'] ?? 0,
             ]);
             
             // Criar itens do pedido
-            foreach ($sessionData["cart"] as $item) {
+            foreach ($sessionData['cart'] as $item) {
                 OrderItem::create([
-                    "order_id" => $order->id,
-                    "product_id" => $item["product_id"],
-                    "quantity" => $item["quantity"],
-                    "price" => Product::find($item["product_id"])->base_price,
-                    "selected_flavors" => $item["variants"]["flavor"] ?? [],
-                    "selected_addons" => $item["variants"]["addon"] ?? [],
-                    "selected_complements" => $item["variants"]["complement"] ?? [],
-                    "selected_drinks" => $item["variants"]["drink"] ?? [],
-                    "observations" => $item["observations"] ?? null,
+                    'order_id' => $order->id,
+                    'product_id' => $item['product_id'],
+                    'quantity' => $item['quantity'],
+                    'price' => Product::find($item['product_id'])->base_price,
+                    'selected_flavors' => $item['variants']['flavor'] ?? [],
+                    'selected_addons' => $item['variants']['addon'] ?? [],
+                    'selected_complements' => $item['variants']['complement'] ?? [],
+                    'selected_drinks' => $item['variants']['drink'] ?? [],
+                    'observations' => $item['observations'] ?? null,
                 ]);
             }
             
             // Limpar carrinho e resetar sessão
-            $sessionData["cart"] = [];
-            $sessionData["step"] = "menu";
-            unset($sessionData["checkout_step"]);
-            unset($sessionData["checkout_data"]);
+            $sessionData['cart'] = [];
+            $sessionData['step'] = 'menu';
+            unset($sessionData['checkout_step']);
+            unset($sessionData['checkout_data']);
             
             $whatsappMessage = "*NOVO PEDIDO RECEBIDO!*\n\n" .
                                "*Número do Pedido:* #" . $order->id . "\n" .
                                "*Cliente:* " . $order->customer_name . "\n" .
                                "*Endereço:* " . $order->customer_address . "\n" .
+                               "*Bairro:* " . ($order->neighborhood->name ?? "Não informado") . "\n" .
+                               "*Taxa de Entrega:* R$ " . number_format($order->delivery_fee, 2, ',', '.') . "\n" .
                                "*Método de Pagamento:* " . $order->payment_method . "\n\n" .
                                "*Itens do Pedido:*\n" .
                                $orderSummary .
-                               "*Total:* R$ " . number_format($total, 2, ",", ".") . "\n\n" .
+                               "*Total:* R$ " . number_format($order->total_price, 2, ',', '.') . "\n\n" .
                                "Por favor, confirme o pedido e o tempo de entrega.";
 
-            $encodedMessage = urlencode($whatsappMessage);
-            $whatsappLink = "https://wa.me/" . ($settings->whatsapp_phone ?? "") . "?text=" . $encodedMessage;
-
-            return "✅ *PEDIDO REGISTRADO!* ✅\n\n" .
-                   "Seu pedido foi salvo em nosso sistema. Agora, para finalizar, clique no link abaixo para enviar os detalhes para nosso WhatsApp e confirmar seu pedido:\n\n" .
-                   $whatsappLink . "\n\n" .
-                   "Aguarde a confirmação!\n\n" .
-                   "Digite *menu* para fazer um novo pedido.";
+            // Redirecionar para o WhatsApp
+            $settings = Settings::first();
+            $whatsappLink = "https://api.whatsapp.com/send?phone=" . ($settings->whatsapp_number ?? '') . "&text=" . urlencode($whatsappMessage);
+            return "✅ Pedido finalizado com sucesso! Clique no link para enviar o pedido para a lanchonete:\n" . $whatsappLink;
         }
         
-        return $this->showMainMenu($sessionData);
+        return "❌ Erro no processamento do pedido. Tente novamente.";
     }
     
     private function handleLoyaltyCheck($message, &$sessionData, $phoneNumber)
     {
-        // Buscar usuário pelo nome
-        $user = User::where('name', 'like', '%' . $message . '%')->first();
-        
-        if (!$user) {
-            $sessionData['step'] = 'menu';
-            return "❌ Usuário não encontrado.\n\nPara participar do programa de fidelidade, faça seu primeiro pedido pelo site!\n\n" . $this->showMainMenu($sessionData);
-        }
-        
-        $loyalty = LoyaltyPoints::where('user_id', $user->id)->first();
-        
-        if (!$loyalty) {
-            $loyalty = LoyaltyPoints::create(['user_id' => $user->id, 'points' => 0]);
-        }
-        
+        // Implementação simplificada do programa de fidelidade
         $sessionData['step'] = 'menu';
-        
-        $response = "🌟 *PROGRAMA DE FIDELIDADE* 🌟\n\n";
-        $response .= "👤 Cliente: " . $user->name . "\n";
-        $response .= "⭐ Pontos: " . $loyalty->points . "/10\n\n";
-        $response .= $loyalty->progress_bar . "\n\n";
-        
-        if ($loyalty->points >= 10) {
-            $response .= "🎉 Parabéns! Você tem direito a um lanche grátis!\n";
-        } else {
-            $remaining = 10 - $loyalty->points;
-            $response .= "Faltam " . $remaining . " pontos para ganhar um lanche grátis!\n";
-        }
-        
-        $response .= "\nDigite *menu* para voltar ao início.";
-        
-        return $response;
+        return "🌟 Obrigado pelo interesse no programa de fidelidade!\n\nEm breve teremos novidades para você.\n\nDigite *menu* para voltar ao início.";
     }
 }
+

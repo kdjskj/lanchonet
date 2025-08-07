@@ -70,11 +70,28 @@ class OrderResource extends Resource
                             ->label('Troco para')
                             ->numeric()
                             ->prefix('R$'),
-                        Forms\Components\TextInput::make('total_price')
-                            ->label('Valor Total')
+                        Forms\Components\TextInput::make("total_price")
+                            ->label("Valor Total")
                             ->required()
                             ->numeric()
-                            ->prefix('R$'),
+                            ->prefix("R$"),
+                        Forms\Components\Select::make("deliverer_id")
+                            ->label("Entregador")
+                            ->relationship("deliverer", "name")
+                            ->searchable()
+                            ->preload()
+                            ->nullable(),
+                        Forms\Components\Select::make("neighborhood_id")
+                            ->label("Bairro")
+                            ->relationship("neighborhood", "name")
+                            ->searchable()
+                            ->preload()
+                            ->nullable(),
+                        Forms\Components\TextInput::make("delivery_fee")
+                            ->label("Taxa de Entrega")
+                            ->numeric()
+                            ->prefix("R$")
+                            ->default(0.00),
                     ])
                     ->columns(2),
             ]);
@@ -97,8 +114,20 @@ class OrderResource extends Resource
                     ->label('Total')
                     ->money('BRL')
                     ->sortable(),
-                Tables\Columns\TextColumn::make('payment_method')
-                    ->label('Pagamento'),
+                Tables\Columns\TextColumn::make("payment_method")
+                    ->label("Pagamento"),
+                Tables\Columns\TextColumn::make("deliverer.name")
+                    ->label("Entregador")
+                    ->searchable()
+                    ->sortable(),
+                Tables\Columns\TextColumn::make("neighborhood.name")
+                    ->label("Bairro")
+                    ->searchable()
+                    ->sortable(),
+                Tables\Columns\TextColumn::make("delivery_fee")
+                    ->label("Taxa de Entrega")
+                    ->money("BRL")
+                    ->sortable(),
                 Tables\Columns\TextColumn::make('status')
                     ->label('Status')
                     ->badge()
