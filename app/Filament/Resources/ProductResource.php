@@ -61,6 +61,14 @@ class ProductResource extends Resource
                         Forms\Components\Toggle::make('promotion')
                             ->label('Em Promoção')
                             ->default(false),
+                        Forms\Components\Toggle::make("allow_halves")
+                            ->label("Permitir Metades")
+                            ->reactive(),
+                        Forms\Components\TextInput::make("max_halves")
+                            ->label("Número Máximo de Metades")
+                            ->numeric()
+                            ->requiredWith("allow_halves")
+                            ->hidden(fn (Forms\Get $get): bool => !$get("allow_halves")),
                     ])
                     ->columns(2),
             ]);

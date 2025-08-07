@@ -15,11 +15,13 @@ class ProductVariant extends Model
         'name',
         'additional_price',
         'active',
+        'is_premium',
     ];
 
     protected $casts = [
         'additional_price' => 'decimal:2',
         'active' => 'boolean',
+        'is_premium' => 'boolean',
     ];
 
     public function product()

@@ -40,18 +40,42 @@ class SettingsResource extends Resource
                         Forms\Components\FileUpload::make('site_logo')
                             ->label('Logo do Site')
                             ->image()
-                            ->directory('settings'),
+                            ->directory("settings"),
+                        Forms\Components\FileUpload::make("cover_image")
+                            ->label("Imagem de Capa")
+                            ->image()
+                            ->directory("settings"),
+                        Forms\Components\FileUpload::make("profile_image")
+                            ->label("Imagem de Perfil")
+                            ->image()
+                            ->directory("settings"),
+                        Forms\Components\TimePicker::make("opening_time")
+                            ->label("Horário de Abertura")
+                            ->required(),
+                        Forms\Components\TimePicker::make("closing_time")
+                            ->label("Horário de Fechamento")
+                            ->required(),
                         Forms\Components\TextInput::make('whatsapp_phone')
                             ->label('Telefone WhatsApp')
                             ->required()
                             ->maxLength(255),
-                        Forms\Components\TextInput::make('opening_hours')
-                            ->label('Horário de Funcionamento')
-                            ->required()
-                            ->maxLength(255),
+
                     ])
                     ->columns(2),
-                Forms\Components\Section::make('Mensagens Automáticas')
+                Forms\Components\Section::make("Configurações do Bot WhatsApp")
+                    ->schema([
+                        Forms\Components\TextInput::make("twilio_sid")
+                            ->label("Twilio SID")
+                            ->maxLength(255),
+                        Forms\Components\TextInput::make("twilio_auth_token")
+                            ->label("Twilio Auth Token")
+                            ->maxLength(255),
+                        Forms\Components\TextInput::make("twilio_whatsapp_number")
+                            ->label("Número WhatsApp Twilio")
+                            ->maxLength(255),
+                    ])
+                    ->columns(1),
+                Forms\Components\Section::make("Mensagens Automáticas")
                     ->schema([
                         Forms\Components\Textarea::make('automatic_messages')
                             ->label('Mensagens Automáticas')
@@ -81,12 +105,20 @@ class SettingsResource extends Resource
                 Tables\Columns\TextColumn::make('site_name')
                     ->label('Nome do Site')
                     ->searchable(),
-                Tables\Columns\ImageColumn::make('site_logo')
-                    ->label('Logo'),
-                Tables\Columns\TextColumn::make('whatsapp_phone')
-                    ->label('WhatsApp'),
-                Tables\Columns\TextColumn::make('opening_hours')
-                    ->label('Horário de Funcionamento'),
+                Tables\Columns\ImageColumn::make("site_logo")
+                    ->label("Logo"),
+                Tables\Columns\ImageColumn::make("cover_image")
+                    ->label("Capa"),
+                Tables\Columns\ImageColumn::make("profile_image")
+                    ->label("Perfil"),
+                Tables\Columns\TextColumn::make("whatsapp_phone")
+                    ->label("WhatsApp"),
+                Tables\Columns\TextColumn::make("opening_time")
+                    ->label("Abre às")
+                    ->time("H:i"),
+                Tables\Columns\TextColumn::make("closing_time")
+                    ->label("Fecha às")
+                    ->time("H:i"),
                 Tables\Columns\IconColumn::make('whatsapp_bot_enabled')
                     ->label('Bot WhatsApp')
                     ->boolean(),

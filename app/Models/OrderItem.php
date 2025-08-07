@@ -16,6 +16,7 @@ class OrderItem extends Model
         'selected_addons',
         'selected_complements',
         'selected_drinks',
+        'selected_halves',
         'observations',
         'quantity',
         'price',
@@ -26,6 +27,7 @@ class OrderItem extends Model
         'selected_addons' => 'array',
         'selected_complements' => 'array',
         'selected_drinks' => 'array',
+        'selected_halves' => 'array',
         'price' => 'decimal:2',
     ];
 

@@ -45,6 +45,7 @@ class ProductVariantResource extends Resource
                         'addon' => 'Adicional',
                         'complement' => 'Complemento',
                         'drink' => 'Bebida',
+                        'custom_increment' => 'Incremento Personalizado',
                     ])
                     ->required(),
                 Forms\Components\TextInput::make('name')
@@ -54,11 +55,13 @@ class ProductVariantResource extends Resource
                 Forms\Components\TextInput::make('additional_price')
                     ->label('Preço Adicional')
                     ->numeric()
-                    ->default(0.00)
-                    ->prefix('R$'),
-                Forms\Components\Toggle::make('active')
-                    ->label('Ativo')
+                    ->default(0.00),
+                Forms\Components\Toggle::make("active")
+                    ->label("Ativo")
                     ->default(true),
+                Forms\Components\Toggle::make("is_premium")
+                    ->label("É Premium")
+                    ->default(false),
             ]);
     }
 
@@ -84,6 +87,7 @@ class ProductVariantResource extends Resource
                         'addon' => 'Adicional',
                         'complement' => 'Complemento',
                         'drink' => 'Bebida',
+                        'custom_increment' => 'Incremento Personalizado',
                     }),
                 Tables\Columns\TextColumn::make('name')
                     ->label('Nome')
@@ -92,8 +96,11 @@ class ProductVariantResource extends Resource
                     ->label('Preço Adicional')
                     ->money('BRL')
                     ->sortable(),
-                Tables\Columns\IconColumn::make('active')
-                    ->label('Ativo')
+                Tables\Columns\IconColumn::make("active")
+                    ->label("Ativo")
+                    ->boolean(),
+                Tables\Columns\IconColumn::make("is_premium")
+                    ->label("É Premium")
                     ->boolean(),
                 Tables\Columns\TextColumn::make('created_at')
                     ->label('Criado em')
@@ -112,6 +119,7 @@ class ProductVariantResource extends Resource
                         'addon' => 'Adicional',
                         'complement' => 'Complemento',
                         'drink' => 'Bebida',
+                        'custom_increment' => 'Incremento Personalizado',
                     ]),
                 Tables\Filters\TernaryFilter::make('active')
                     ->label('Ativo'),

@@ -17,12 +17,16 @@ class Product extends Model
         'category_id',
         'status',
         'promotion',
+        'allow_halves',
+        'max_halves',
     ];
 
     protected $casts = [
         'base_price' => 'decimal:2',
         'status' => 'boolean',
         'promotion' => 'boolean',
+        'allow_halves' => 'boolean',
+        'max_halves' => 'integer',
     ];
 
     public function category()

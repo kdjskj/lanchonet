@@ -23,8 +23,12 @@
         <div class="container mx-auto px-4 py-3">
             <div class="flex items-center justify-between">
                 <div class="flex items-center space-x-3">
-                    <a href="{{ route('home') }}" class="text-xl font-bold">
-                        <i class="fas fa-hamburger mr-2"></i>
+                    <a href="{{ route("home") }}" class="text-xl font-bold flex items-center">
+                        @if($settings->site_logo)
+                            <img src="{{ Storage::url($settings->site_logo) }}" alt="{{ $settings->site_name ?? 'Lanchonete' }}" class="h-8 mr-2">
+                        @else
+                            <i class="fas fa-hamburger mr-2"></i>
+                        @endif
                         {{ $settings->site_name ?? 'Lanchonete' }}
                     </a>
                 </div>

@@ -44,8 +44,10 @@ class ItemsRelationManager extends RelationManager
                     ->label('Adicionais Selecionados'),
                 Forms\Components\KeyValue::make('selected_complements')
                     ->label('Complementos Selecionados'),
-                Forms\Components\KeyValue::make('selected_drinks')
-                    ->label('Bebidas Selecionadas'),
+                Forms\Components\KeyValue::make("selected_drinks")
+                    ->label("Bebidas Selecionadas"),
+                Forms\Components\KeyValue::make("selected_halves")
+                    ->label("Metades Selecionadas"),
             ]);
     }
 
@@ -61,9 +63,50 @@ class ItemsRelationManager extends RelationManager
                 Tables\Columns\TextColumn::make('price')
                     ->label('Preço')
                     ->money('BRL'),
-                Tables\Columns\TextColumn::make('observations')
-                    ->label('Observações')
+                Tables\Columns\TextColumn::make("observations")
+                    ->label("Observações")
                     ->limit(30),
+                Tables\Columns\TextColumn::make("selected_flavors")
+                    ->label("Sabores")
+                    ->formatStateUsing(function ($state) {
+                        if (empty($state)) return "Nenhum";
+                        $flavors = \App\Models\ProductVariant::whereIn("id", $state)->pluck("name")->implode(", ");
+                        return $flavors;
+                    }),
+                Tables\Columns\TextColumn::make("selected_addons")
+                    ->label("Adicionais")
+                    ->formatStateUsing(function ($state) {
+                        if (empty($state)) return "Nenhum";
+                        $addons = \App\Models\ProductVariant::whereIn("id", $state)->pluck("name")->implode(", ");
+                        return $addons;
+                    }),
+                Tables\Columns\TextColumn::make("selected_complements")
+                    ->label("Complementos")
+                    ->formatStateUsing(function ($state) {
+                        if (empty($state)) return "Nenhum";
+                        $complements = \App\Models\ProductVariant::whereIn("id", $state)->pluck("name")->implode(", ");
+                        return $complements;
+                    }),
+                Tables\Columns\TextColumn::make("selected_drinks")
+                    ->label("Bebidas")
+                    ->formatStateUsing(function ($state) {
+                        if (empty($state)) return "Nenhum";
+                        $drinks = \App\Models\ProductVariant::whereIn("id", $state)->pluck("name")->implode(", ");
+                        return $drinks;
+                    }),
+                Tables\Columns\TextColumn::make("selected_halves")
+                    ->label("Metades")
+                    ->formatStateUsing(function ($state) {
+                        if (empty($state)) return "Nenhum";
+                        $halves = [];
+                        foreach ($state as $half) {
+                            $flavor = \App\Models\ProductVariant::find($half["flavor_id"]);
+                            if ($flavor) {
+                                $halves[] = "Metade " . $half["half"] . ": " . $flavor->name;
+                            }
+                        }
+                        return implode(", ", $halves);
+                    }),
             ])
             ->filters([
                 //

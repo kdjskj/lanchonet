@@ -355,41 +355,76 @@ class WhatsAppBotController extends Controller
             
             // Criar pedido
             $total = 0;
-            foreach ($sessionData['cart'] as $item) {
-                $product = Product::find($item['product_id']);
-                $total += $product->base_price * $item['quantity'];
+            $orderSummary = "";
+            foreach ($sessionData["cart"] as $item) {
+                $product = Product::find($item["product_id"]);
+                $itemPrice = $product->base_price;
+                
+                $orderSummary .= "- " . $product->name . " (Qtd: " . $item["quantity"] . ") - R$ " . number_format($itemPrice * $item["quantity"], 2, ",", ".") . "\n";
+
+                if (!empty($item["variants"])) {
+                    foreach ($item["variants"] as $variantType => $variantIds) {
+                        if (!empty($variantIds)) {
+                            $variants = \App\Models\ProductVariant::whereIn("id", $variantIds)->pluck("name")->implode(", ");
+                            $orderSummary .= "  " . ucfirst($variantType) . ": " . $variants . "\n";
+                        }
+                    }
+                }
+                if (!empty($item["observations"])) {
+                    $orderSummary .= "  Obs: " . $item["observations"] . "\n";
+                }
+                $orderSummary .= "\n";
+
+                $total += $itemPrice * $item["quantity"];
             }
             
             $order = Order::create([
-                'customer_name' => $sessionData['checkout_data']['name'],
-                'customer_whatsapp' => $phoneNumber,
-                'customer_address' => $sessionData['checkout_data']['address'],
-                'payment_method' => $sessionData['checkout_data']['payment'],
-                'total_price' => $total,
-                'status' => 'pending',
+                "customer_name" => $sessionData["checkout_data"]["name"],
+                "customer_whatsapp" => $phoneNumber,
+                "customer_address" => $sessionData["checkout_data"]["address"],
+                "payment_method" => $sessionData["checkout_data"]["payment"],
+                "total_price" => $total,
+                "status" => "pending",
             ]);
             
             // Criar itens do pedido
-            foreach ($sessionData['cart'] as $item) {
+            foreach ($sessionData["cart"] as $item) {
                 OrderItem::create([
-                    'order_id' => $order->id,
-                    'product_id' => $item['product_id'],
-                    'quantity' => $item['quantity'],
-                    'price' => Product::find($item['product_id'])->base_price,
+                    "order_id" => $order->id,
+                    "product_id" => $item["product_id"],
+                    "quantity" => $item["quantity"],
+                    "price" => Product::find($item["product_id"])->base_price,
+                    "selected_flavors" => $item["variants"]["flavor"] ?? [],
+                    "selected_addons" => $item["variants"]["addon"] ?? [],
+                    "selected_complements" => $item["variants"]["complement"] ?? [],
+                    "selected_drinks" => $item["variants"]["drink"] ?? [],
+                    "observations" => $item["observations"] ?? null,
                 ]);
             }
             
             // Limpar carrinho e resetar sessão
-            $sessionData['cart'] = [];
-            $sessionData['step'] = 'menu';
-            unset($sessionData['checkout_step']);
-            unset($sessionData['checkout_data']);
+            $sessionData["cart"] = [];
+            $sessionData["step"] = "menu";
+            unset($sessionData["checkout_step"]);
+            unset($sessionData["checkout_data"]);
             
-            return "✅ *PEDIDO CONFIRMADO!* ✅\n\n" .
-                   "📋 Número do pedido: #" . $order->id . "\n" .
-                   "💰 Total: R$ " . number_format($total, 2, ',', '.') . "\n\n" .
-                   "Seu pedido foi recebido e está sendo preparado!\n" .
-                   "Tempo estimado: 30-45 minutos.\n\n" .
+            $whatsappMessage = "*NOVO PEDIDO RECEBIDO!*\n\n" .
+                               "*Número do Pedido:* #" . $order->id . "\n" .
+                               "*Cliente:* " . $order->customer_name . "\n" .
+                               "*Endereço:* " . $order->customer_address . "\n" .
+                               "*Método de Pagamento:* " . $order->payment_method . "\n\n" .
+                               "*Itens do Pedido:*\n" .
+                               $orderSummary .
+                               "*Total:* R$ " . number_format($total, 2, ",", ".") . "\n\n" .
+                               "Por favor, confirme o pedido e o tempo de entrega.";
+
+            $encodedMessage = urlencode($whatsappMessage);
+            $whatsappLink = "https://wa.me/" . ($settings->whatsapp_phone ?? "") . "?text=" . $encodedMessage;
+
+            return "✅ *PEDIDO REGISTRADO!* ✅\n\n" .
+                   "Seu pedido foi salvo em nosso sistema. Agora, para finalizar, clique no link abaixo para enviar os detalhes para nosso WhatsApp e confirmar seu pedido:\n\n" .
+                   $whatsappLink . "\n\n" .
+                   "Aguarde a confirmação!\n\n" .
                    "Digite *menu* para fazer um novo pedido.";
         }
         
